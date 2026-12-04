@@ -48,8 +48,8 @@ func TestAbsolutePathRejectsEmptyValue(t *testing.T) {
 }
 
 func TestParseWailsVersion(t *testing.T) {
-	if got := NewApp().AppVersion(); got != "0.1.2" {
-		t.Fatalf("AppVersion() = %q, want %q", got, "0.1.2")
+	if got := NewApp().AppVersion(); got != "0.1.3" {
+		t.Fatalf("AppVersion() = %q, want %q", got, "0.1.3")
 	}
 	if got := parseWailsVersion([]byte(`{"info":{"productVersion":"v1.2.3"}}`)); got != "1.2.3" {
 		t.Fatalf("parseWailsVersion = %q, want %q", got, "1.2.3")

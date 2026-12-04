@@ -2,6 +2,20 @@
 
 All notable changes to Branchopus are documented in this file.
 
+## [0.1.3] - 2026-12-04
+
+### Added
+
+- Right-click context menu on empty canvas to export the currently displayed branching tree as a high-DPI PNG image (with automatic size safety scaling and native save dialog) or copy it as a plain-text directory tree.
+- App version badge next to the top-left brand name, read directly from `wails.json`.
+- Reset-view button at the bottom right of the canvas and `Esc` shortcut to dismiss open popups and context menus.
+
+### Changed
+
+- Expanding, collapsing, or lazy-loading a directory now preserves the current zoom level and anchors the clicked node in place instead of resetting the entire viewport.
+- Canvas panning now responds only to left-button drag so right-click menu gestures no longer shift the view.
+- Removed the non-functional double-click open action (blocked by Wails `file://` URL validation) and kept File Explorer opening in the node context menu.
+
 ## [0.1.2] - 2026-11-27
 
 ### Added
