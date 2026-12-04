@@ -2,9 +2,11 @@ package main
 
 import (
 	"context"
+	_ "embed"
+	"encoding/base64"
+	"encoding/json"
 	"errors"
 	"fmt"
-	"net/url"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -13,6 +15,11 @@ import (
 
 	"github.com/wailsapp/wails/v2/pkg/runtime"
 )
+
+//go:embed wails.json
+var wailsConfigData []byte
+
+var pngMagicHeader = []byte{0x89, 'P', 'N', 'G', '\r', '\n', 0x1a, '\n'}
 
 // App owns the native window and the in-memory directory index.
 type App struct {
@@ -96,11 +103,6 @@ func (a *App) NodePath(id int, rootID int) ([]RenderNode, error) {
 	return idx.PathTo(id, rootID), nil
 }
 
-func (a *App) OpenPath(path string) error {
-	runtime.BrowserOpenURL(a.ctx, fileURL(path))
-	return nil
-}
-
 // OpenInExplorer opens a directory in Windows Explorer. For files, Explorer
 // opens the containing directory and selects the requested file.
 func (a *App) OpenInExplorer(path string) error {
@@ -128,6 +130,99 @@ func (a *App) CopyPath(path string) (string, error) {
 	return abs, nil
 }
 
+// AppVersion returns the product version declared in wails.json.
+func (a *App) AppVersion() string {
+	return parseWailsVersion(wailsConfigData)
+}
+
+// CopyText copies plain text (such as the rendered text directory tree) to the
+// system clipboard.
+func (a *App) CopyText(text string) error {
+	if strings.TrimSpace(text) == "" {
+		return errors.New("没有可复制的内容")
+	}
+	if err := runtime.ClipboardSetText(a.ctx, text); err != nil {
+		return fmt.Errorf("copy text: %w", err)
+	}
+	return nil
+}
+
+// ExportTreePNG opens a native save dialog and writes the rendered PNG data URL
+// to disk. Returns an empty path without error if the user cancels the dialog.
+func (a *App) ExportTreePNG(suggestedName string, dataURL string) (string, error) {
+	pngBytes, err := decodePNGDataURL(dataURL)
+	if err != nil {
+		return "", err
+	}
+	target, err := runtime.SaveFileDialog(a.ctx, runtime.SaveDialogOptions{
+		Title:           "导出当前分叉树图片",
+		DefaultFilename: sanitizeExportFilename(suggestedName),
+		Filters: []runtime.FileFilter{
+			{DisplayName: "PNG 图片 (*.png)", Pattern: "*.png"},
+		},
+	})
+	if err != nil {
+		return "", fmt.Errorf("open save dialog: %w", err)
+	}
+	if strings.TrimSpace(target) == "" {
+		return "", nil
+	}
+	if !strings.EqualFold(filepath.Ext(target), ".png") {
+		target += ".png"
+	}
+	if err := os.WriteFile(target, pngBytes, 0o644); err != nil {
+		return "", fmt.Errorf("write png: %w", err)
+	}
+	return target, nil
+}
+
+func parseWailsVersion(data []byte) string {
+	var cfg struct {
+		Info struct {
+			ProductVersion string `json:"productVersion"`
+		} `json:"info"`
+	}
+	if err := json.Unmarshal(data, &cfg); err != nil {
+		return ""
+	}
+	return strings.TrimPrefix(strings.TrimSpace(cfg.Info.ProductVersion), "v")
+}
+
+func decodePNGDataURL(dataURL string) ([]byte, error) {
+	const prefix = "data:image/png;base64,"
+	raw := strings.TrimSpace(dataURL)
+	if !strings.HasPrefix(raw, prefix) {
+		return nil, errors.New("导出的图片数据格式无效")
+	}
+	decoded, err := base64.StdEncoding.DecodeString(strings.TrimPrefix(raw, prefix))
+	if err != nil {
+		return nil, fmt.Errorf("解码图片数据失败: %w", err)
+	}
+	if len(decoded) < len(pngMagicHeader) || string(decoded[:len(pngMagicHeader)]) != string(pngMagicHeader) {
+		return nil, errors.New("导出的内容不是有效的 PNG 图片")
+	}
+	return decoded, nil
+}
+
+func sanitizeExportFilename(name string) string {
+	trimmed := strings.TrimSpace(name)
+	trimmed = strings.TrimSuffix(trimmed, ".png")
+	trimmed = strings.TrimSuffix(trimmed, ".PNG")
+	var b strings.Builder
+	for _, r := range trimmed {
+		if r < 0x20 || strings.ContainsRune(`<>:"/\|?*`, r) {
+			b.WriteByte('-')
+			continue
+		}
+		b.WriteRune(r)
+	}
+	cleaned := strings.Trim(b.String(), " .-")
+	if cleaned == "" {
+		cleaned = "branchopus-tree"
+	}
+	return cleaned + ".png"
+}
+
 func explorerArgs(path string) ([]string, error) {
 	abs, err := absolutePath(path)
 	if err != nil {
@@ -153,9 +248,4 @@ func absolutePath(path string) (string, error) {
 		return "", fmt.Errorf("resolve absolute path: %w", err)
 	}
 	return filepath.Clean(abs), nil
-}
-
-func fileURL(path string) string {
-	p := filepath.ToSlash(path)
-	return (&url.URL{Scheme: "file", Path: "/" + p}).String()
 }

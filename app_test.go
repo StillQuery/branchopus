@@ -46,3 +46,45 @@ func TestAbsolutePathRejectsEmptyValue(t *testing.T) {
 		t.Fatal("expected an error for an empty path")
 	}
 }
+
+func TestParseWailsVersion(t *testing.T) {
+	if got := NewApp().AppVersion(); got != "0.1.2" {
+		t.Fatalf("AppVersion() = %q, want %q", got, "0.1.2")
+	}
+	if got := parseWailsVersion([]byte(`{"info":{"productVersion":"v1.2.3"}}`)); got != "1.2.3" {
+		t.Fatalf("parseWailsVersion = %q, want %q", got, "1.2.3")
+	}
+	if got := parseWailsVersion([]byte(`not json`)); got != "" {
+		t.Fatalf("invalid json version = %q, want empty", got)
+	}
+}
+
+func TestDecodePNGDataURL(t *testing.T) {
+	valid := "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII="
+	got, err := decodePNGDataURL(valid)
+	if err != nil {
+		t.Fatalf("valid PNG failed: %v", err)
+	}
+	if len(got) < len(pngMagicHeader) {
+		t.Fatalf("decoded png too short: %d", len(got))
+	}
+	for _, bad := range []string{"", "data:image/jpeg;base64,/9j/", "data:image/png;base64,not-valid-base64!", "data:image/png;base64,aGVsbG8="} {
+		if _, err := decodePNGDataURL(bad); err == nil {
+			t.Fatalf("expected error for %q", bad)
+		}
+	}
+}
+
+func TestSanitizeExportFilename(t *testing.T) {
+	cases := map[string]string{
+		"知识库":          "知识库.png",
+		`a/b:c*d?"<>|`: "a-b-c-d.png",
+		`  \  `:        "branchopus-tree.png",
+		"report.png":   "report.png",
+	}
+	for in, want := range cases {
+		if got := sanitizeExportFilename(in); got != want {
+			t.Fatalf("sanitizeExportFilename(%q) = %q, want %q", in, got, want)
+		}
+	}
+}

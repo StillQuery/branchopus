@@ -1,7 +1,7 @@
 <script setup lang="ts">
-import { computed, nextTick, ref } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref } from 'vue'
 import TreeCanvas, { type TreeNode } from './components/TreeCanvas.vue'
-import { BrowseFolder, CopyPath, LoadChildren, OpenInExplorer, OpenPath, Query, RootNode, Scan } from '../wailsjs/go/main/App'
+import { AppVersion, BrowseFolder, CopyPath, CopyText, ExportTreePNG, LoadChildren, OpenInExplorer, Query, RootNode, Scan } from '../wailsjs/go/main/App'
 
 interface ExtensionCount { extension: string; count: number }
 interface ScanSummary {
@@ -33,6 +33,9 @@ const loadingDirectories = new Map<number, number>()
 const directoryOffsets = new Map<number, number>()
 const partialDirectories = ref(new Set<number>())
 const contextMenu = ref<{ node: TreeNode; x: number; y: number } | null>(null)
+const canvasMenu = ref<{ x: number; y: number } | null>(null)
+const appVersion = ref('')
+const exporting = ref(false)
 const maxDepth = ref(0)
 const branchFocusID = ref<number | null>(null)
 const treeCanvas = ref<InstanceType<typeof TreeCanvas> | null>(null)
@@ -172,10 +175,20 @@ async function loadMoreFromMenu() {
 }
 
 function showContext(node: TreeNode, x: number, y: number) {
+  canvasMenu.value = null
   const actionCount = 3 + (node.kind === 'directory' ? 1 : 0) + (partialDirectories.value.has(node.id) ? 1 : 0)
   const menuHeight = 48 + actionCount * 35
   contextMenu.value = {
     node,
+    x: Math.max(8, Math.min(x, window.innerWidth - 210)),
+    y: Math.max(8, Math.min(y, window.innerHeight - menuHeight - 8)),
+  }
+}
+
+function showCanvasContext(x: number, y: number) {
+  contextMenu.value = null
+  const menuHeight = 48 + 3 * 35
+  canvasMenu.value = {
     x: Math.max(8, Math.min(x, window.innerWidth - 210)),
     y: Math.max(8, Math.min(y, window.innerHeight - menuHeight - 8)),
   }
@@ -238,15 +251,21 @@ function clearTypes() {
   runQuery()
 }
 
-async function openNode(node: TreeNode) {
-  try { await OpenPath(node.path) } catch (e) { error.value = String(e) }
-}
-
 async function openNodeInExplorer() {
   const node = contextMenu.value?.node
   contextMenu.value = null
   if (!node) return
   try { await OpenInExplorer(node.path) } catch (e) { error.value = String(e) }
+}
+
+function showNotice(message: string) {
+  notice.value = message
+  window.clearTimeout(noticeTimer)
+  noticeTimer = window.setTimeout(() => { notice.value = '' }, 1800)
+}
+
+function formatError(e: unknown) {
+  return e instanceof Error ? e.message : String(e)
 }
 
 async function copyNodePath() {
@@ -255,19 +274,71 @@ async function copyNodePath() {
   if (!node) return
   try {
     await CopyPath(node.path)
-    notice.value = '已复制绝对路径'
-    window.clearTimeout(noticeTimer)
-    noticeTimer = window.setTimeout(() => { notice.value = '' }, 1800)
-  } catch (e) { error.value = String(e) }
+    showNotice('已复制绝对路径')
+  } catch (e) { error.value = formatError(e) }
+}
+
+async function exportTreeImage() {
+  canvasMenu.value = null
+  if (exporting.value || !treeCanvas.value) return
+  exporting.value = true
+  error.value = ''
+  try {
+    await nextTick()
+    const { dataURL, suggestedName } = treeCanvas.value.exportPNG()
+    const saved = await ExportTreePNG(suggestedName, dataURL)
+    if (saved) showNotice('已导出 PNG 图片')
+  } catch (e) {
+    error.value = formatError(e)
+  } finally {
+    exporting.value = false
+  }
+}
+
+async function copyTextTree() {
+  canvasMenu.value = null
+  if (!treeCanvas.value) return
+  error.value = ''
+  try {
+    const text = treeCanvas.value.buildTextTree()
+    await CopyText(text)
+    showNotice('已复制文本目录树')
+  } catch (e) {
+    error.value = formatError(e)
+  }
+}
+
+function resetViewFromMenu() {
+  canvasMenu.value = null
+  resetCanvasView()
 }
 
 function closeTypePanel(event: MouseEvent) {
   const target = event.target as HTMLElement
   if (!target.closest('.type-control')) showTypes.value = false
-  if (!target.closest('.node-context-menu')) contextMenu.value = null
+  if (!target.closest('.node-context-menu')) {
+    contextMenu.value = null
+    canvasMenu.value = null
+  }
 }
 
-nextTick(() => window.addEventListener('click', closeTypePanel))
+function handleKeydown(event: KeyboardEvent) {
+  if (event.key !== 'Escape') return
+  showTypes.value = false
+  contextMenu.value = null
+  canvasMenu.value = null
+}
+
+onMounted(() => {
+  window.addEventListener('click', closeTypePanel)
+  window.addEventListener('keydown', handleKeydown)
+  AppVersion().then(version => { appVersion.value = version || '' }).catch(() => {})
+})
+
+onBeforeUnmount(() => {
+  window.removeEventListener('click', closeTypePanel)
+  window.removeEventListener('keydown', handleKeydown)
+})
 </script>
 
 <template>
@@ -275,7 +346,10 @@ nextTick(() => window.addEventListener('click', closeTypePanel))
     <header class="topbar">
       <div class="brand">
         <span class="brand-mark"><i></i><i></i><i></i></span>
-        <span>Branchopus</span>
+        <span class="brand-text">
+          <span class="brand-name">Branchopus</span>
+          <small v-if="appVersion" class="brand-version">v{{ appVersion }}</small>
+        </span>
       </div>
 
       <div class="folder-selector">
@@ -327,11 +401,11 @@ nextTick(() => window.addEventListener('click', closeTypePanel))
       </div>
 
       <template v-else>
-        <TreeCanvas ref="treeCanvas" :nodes="result.nodes" :auto-expand="true" :max-depth="maxDepth" :revision="treeRevision" :depth-revision="depthRevision" :filtered="Boolean(search || selectedExtensions.length)" @open="openNode" @expand="loadDirectory" @context="showContext" />
+        <TreeCanvas ref="treeCanvas" :nodes="result.nodes" :auto-expand="true" :max-depth="maxDepth" :revision="treeRevision" :depth-revision="depthRevision" :filtered="Boolean(search || selectedExtensions.length)" @expand="loadDirectory" @context="showContext" @canvas-context="showCanvasContext" />
         <button v-if="viewRoot && (viewRoot.id !== 0 || branchFocusID !== null)" class="restore-root" @click="restoreFullRoot">← 返回完整目录</button>
         <div class="canvas-footer">
           <button class="fit-view-button" type="button" title="重置缩放到完整树视角" @click="resetCanvasView">重置视角</button>
-          <div class="canvas-hint">拖动平移 · 滚轮缩放 · 双击打开</div>
+          <div class="canvas-hint">拖动平移 · 滚轮缩放 · 右键更多</div>
         </div>
         <div v-if="result.truncated" class="limit-notice">结果较多，已优先展示完整文件路径；点击带 +数量 的节点可继续加载</div>
       </template>
@@ -389,6 +463,12 @@ nextTick(() => window.addEventListener('click', closeTypePanel))
       <button @click="onlyBranch">仅查看该分支</button>
       <button v-if="contextMenu.node.kind === 'directory'" @click="setAsRoot">以此作为根节点</button>
       <button v-if="contextMenu.node.kind === 'directory' && partialDirectories.has(contextMenu.node.id)" @click="loadMoreFromMenu">加载更多子节点</button>
+    </div>
+    <div v-if="canvasMenu" class="node-context-menu" :style="{ left: canvasMenu.x + 'px', top: canvasMenu.y + 'px' }" @click.stop>
+      <small>{{ viewRoot?.name || summary?.rootName || '当前目录树' }}</small>
+      <button :disabled="exporting" @click="exportTreeImage">导出当前树为图片 (PNG)</button>
+      <button @click="copyTextTree">复制文本目录树</button>
+      <button @click="resetViewFromMenu">重置视角</button>
     </div>
   </main>
 </template>
