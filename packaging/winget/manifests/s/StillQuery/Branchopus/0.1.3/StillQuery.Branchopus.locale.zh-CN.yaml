@@ -1,0 +1,29 @@
+# yaml-language-server: $schema=https://aka.ms/winget-manifest.locale.1.10.0.schema.json
+
+PackageIdentifier: StillQuery.Branchopus
+PackageVersion: 0.1.3
+PackageLocale: zh-CN
+Publisher: StillQuery
+PublisherUrl: https://github.com/StillQuery
+PublisherSupportUrl: https://github.com/StillQuery/branchopus/issues
+Author: StillQuery
+PackageName: Branchopus
+PackageUrl: https://github.com/StillQuery/branchopus
+License: MIT
+LicenseUrl: https://github.com/StillQuery/branchopus/blob/main/LICENSE
+Copyright: Copyright (c) 2026 StillQuery
+ShortDescription: 轻量的 Windows 本地目录分叉树查看器，把深层文件夹展开成可搜索、可导出的分叉树。
+Description: Branchopus 是一个轻量的 Windows 本地目录树查看器，通过 Go 内存索引与 Canvas 2D 绘制将深层本地目录展开为真正的分叉树，支持名称搜索、扩展名筛选、分支聚焦、导出高清 PNG 图片及复制文本目录树。
+Tags:
+- 目录树
+- 文件夹可视化
+- 本地搜索
+- 文件管理
+ReleaseNotes: |-
+  - 新增画布空白处右键菜单，支持导出当前分叉树为高清 PNG 图片或复制文本目录树。
+  - 左上角品牌旁新增版本号展示。
+  - 展开/收起目录时保持缩放视角并将节点锚定原位，新增「重置视角」按钮。
+  - 限制仅左键拖拽画布，移除无效的双击打开功能。
+ReleaseNotesUrl: https://github.com/StillQuery/branchopus/releases/tag/v0.1.3
+ManifestType: locale
+ManifestVersion: 1.10.0

@@ -60,6 +60,15 @@ Branchopus 是一个轻量的 Windows 本地目录树查看器。它适合目录
 3. 解压到任意纯英文路径，例如 `C:\Tools\Branchopus`。
 4. 双击 `Branchopus.exe`，不需要安装或管理员权限。
 
+### 通过 Scoop 安装
+
+如果你使用 [Scoop](https://scoop.sh/)，可以直接从本仓库安装并跟随 Release 更新：
+
+```powershell
+scoop bucket add branchopus https://github.com/StillQuery/branchopus
+scoop install branchopus/branchopus
+```
+
 当前发布包没有代码签名。Windows SmartScreen 可能在首次运行时提示未知发布者；请从本仓库 Release 下载，并用发布页提供的 SHA256 校验文件后再决定是否运行。
 
 ## 使用方法

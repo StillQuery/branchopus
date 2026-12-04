@@ -1,0 +1,96 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Release tag to build and upload (e.g. v0.1.3)'
+        required: true
+        type: string
+
+permissions:
+  contents: write
+
+jobs:
+  release-windows:
+    runs-on: windows-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v5
+        with:
+          ref: ${{ inputs.tag || github.ref }}
+
+      - name: Set up Go
+        uses: actions/setup-go@v6
+        with:
+          go-version-file: go.mod
+          cache: true
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Install frontend dependencies
+        working-directory: frontend
+        run: npm ci
+
+      - name: Build frontend
+        working-directory: frontend
+        run: npm run build
+
+      - name: Run Go tests
+        run: go test -count=1 ./...
+
+      - name: Build Windows executable and package zip
+        shell: pwsh
+        env:
+          RELEASE_TAG: ${{ inputs.tag || github.ref_name }}
+        run: |
+          $tag = $env:RELEASE_TAG.Trim()
+          $version = $tag.TrimStart('v')
+
+          Push-Location tools/winresgen
+          go run main.go ..\..\build\windows\icon.ico ..\..\build\windows\wails.exe.manifest ..\..\rsrc_windows_amd64.syso $version
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          Pop-Location
+
+          try {
+            go build -tags desktop,production -ldflags "-w -s -H windowsgui" -o build/bin/Branchopus.exe .
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          } finally {
+            Remove-Item -LiteralPath rsrc_windows_amd64.syso -Force -ErrorAction SilentlyContinue
+          }
+
+          $pkgName = "Branchopus-$tag-windows-x64"
+          $pkgDir = "dist/$pkgName"
+          $zipPath = "dist/$pkgName.zip"
+          $shaPath = "dist/SHA256.txt"
+
+          New-Item -ItemType Directory -Path $pkgDir -Force | Out-Null
+          Copy-Item build/bin/Branchopus.exe, README.md, CHANGELOG.md, LICENSE -Destination $pkgDir -Force
+          Compress-Archive -Path $pkgDir -DestinationPath $zipPath -Force
+
+          $hash = (Get-FileHash -LiteralPath $zipPath -Algorithm SHA256).Hash
+          Set-Content -LiteralPath $shaPath -Value "$hash  $pkgName.zip" -Encoding Ascii
+
+          echo "ZIP_PATH=$zipPath" >> $env:GITHUB_ENV
+          echo "SHA_PATH=$shaPath" >> $env:GITHUB_ENV
+          echo "RELEASE_TAG=$tag" >> $env:GITHUB_ENV
+
+      - name: Publish GitHub Release
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release view $env:RELEASE_TAG 2>$null
+          if ($LASTEXITCODE -eq 0) {
+            gh release upload $env:RELEASE_TAG $env:ZIP_PATH $env:SHA_PATH --clobber
+          } else {
+            gh release create $env:RELEASE_TAG $env:ZIP_PATH $env:SHA_PATH --title "Branchopus $env:RELEASE_TAG" --generate-notes
+          }

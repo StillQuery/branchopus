@@ -1,0 +1,32 @@
+{
+    "version": "0.1.3",
+    "description": "A lightweight Windows local folder tree viewer that renders directories as a true branching tree.",
+    "homepage": "https://github.com/StillQuery/branchopus",
+    "license": "MIT",
+    "architecture": {
+        "64bit": {
+            "url": "https://github.com/StillQuery/branchopus/releases/download/v0.1.3/Branchopus-v0.1.3-windows-x64.zip",
+            "hash": "76bca67c625773ff8b23728d2f4d20f12edbdfead350039b0b7c81c02ad1bc87",
+            "extract_dir": "Branchopus-v0.1.3-windows-x64"
+        }
+    },
+    "bin": "Branchopus.exe",
+    "shortcuts": [
+        [
+            "Branchopus.exe",
+            "Branchopus"
+        ]
+    ],
+    "checkver": "github",
+    "autoupdate": {
+        "architecture": {
+            "64bit": {
+                "url": "https://github.com/StillQuery/branchopus/releases/download/v$version/Branchopus-v$version-windows-x64.zip",
+                "extract_dir": "Branchopus-v$version-windows-x64",
+                "hash": {
+                    "url": "https://github.com/StillQuery/branchopus/releases/download/v$version/SHA256.txt"
+                }
+            }
+        }
+    }
+}

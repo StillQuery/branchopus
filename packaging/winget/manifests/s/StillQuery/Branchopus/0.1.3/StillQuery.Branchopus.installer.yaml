@@ -1,0 +1,17 @@
+# yaml-language-server: $schema=https://aka.ms/winget-manifest.installer.1.10.0.schema.json
+
+PackageIdentifier: StillQuery.Branchopus
+PackageVersion: 0.1.3
+InstallerLocale: zh-CN
+InstallerType: zip
+NestedInstallerType: portable
+NestedInstallerFiles:
+- RelativeFilePath: Branchopus-v0.1.3-windows-x64\Branchopus.exe
+  PortableCommandAlias: branchopus
+ReleaseDate: 2026-12-04
+Installers:
+- Architecture: x64
+  InstallerUrl: https://github.com/StillQuery/branchopus/releases/download/v0.1.3/Branchopus-v0.1.3-windows-x64.zip
+  InstallerSha256: 76BCA67C625773FF8B23728D2F4D20F12EDBDFEAD350039B0B7C81C02AD1BC87
+ManifestType: installer
+ManifestVersion: 1.10.0

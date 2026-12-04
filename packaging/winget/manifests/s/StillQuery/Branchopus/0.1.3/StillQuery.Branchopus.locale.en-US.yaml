@@ -1,0 +1,32 @@
+# yaml-language-server: $schema=https://aka.ms/winget-manifest.defaultLocale.1.10.0.schema.json
+
+PackageIdentifier: StillQuery.Branchopus
+PackageVersion: 0.1.3
+PackageLocale: en-US
+Publisher: StillQuery
+PublisherUrl: https://github.com/StillQuery
+PublisherSupportUrl: https://github.com/StillQuery/branchopus/issues
+Author: StillQuery
+PackageName: Branchopus
+PackageUrl: https://github.com/StillQuery/branchopus
+License: MIT
+LicenseUrl: https://github.com/StillQuery/branchopus/blob/main/LICENSE
+Copyright: Copyright (c) 2026 StillQuery
+ShortDescription: A lightweight Windows local folder tree viewer that renders directories as a true branching tree (Chinese UI).
+Description: Branchopus is a lightweight local folder tree viewer for Windows that expands deep directory hierarchies into an interactive branching tree with fast in-memory indexing, name search, extension filters, branch focus, and PNG/text tree export.
+Moniker: branchopus
+Tags:
+- directory-tree
+- file-explorer
+- folder-tree
+- local-search
+- tree-viewer
+- visualization
+ReleaseNotes: |-
+  - Added right-click menu on empty canvas to export the current tree as high-DPI PNG or copy as plain-text directory tree.
+  - Added version badge next to the brand name.
+  - Preserved zoom level and anchored clicked directories in place when expanding/collapsing; added Reset View button.
+  - Restricted canvas panning to left-button drag and removed non-functional double-click open.
+ReleaseNotesUrl: https://github.com/StillQuery/branchopus/releases/tag/v0.1.3
+ManifestType: defaultLocale
+ManifestVersion: 1.10.0
