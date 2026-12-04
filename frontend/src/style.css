@@ -81,7 +81,10 @@ button { color: inherit; }
 .node-tooltip span { flex: 0 0 auto; color: var(--primary); font-size: 10px; font-weight: 650; white-space: nowrap; }
 .node-tooltip p { margin: 6px 0 0; overflow-wrap: anywhere; color: var(--muted); font-size: 11px; line-height: 1.45; }
 @keyframes tooltip-in { from { opacity: 0; transform: translateY(2px); } to { opacity: 1; transform: translateY(0); } }
-.canvas-hint { position: absolute; right: 18px; bottom: 15px; padding: 7px 10px; border: 1px solid rgba(220,229,225,.9); border-radius: 8px; background: rgba(255,255,255,.84); color: var(--muted); font-size: 11px; backdrop-filter: blur(5px); pointer-events: none; }
+.canvas-footer { position: absolute; right: 18px; bottom: 15px; display: flex; align-items: center; gap: 8px; }
+.fit-view-button { padding: 7px 10px; border: 1px solid rgba(220,229,225,.95); border-radius: 8px; background: rgba(255,255,255,.92); color: var(--primary); font-size: 11px; font-weight: 600; backdrop-filter: blur(5px); cursor: pointer; transition: .15s; }
+.fit-view-button:hover { background: var(--primary-soft); border-color: #b8d3ca; }
+.canvas-hint { padding: 7px 10px; border: 1px solid rgba(220,229,225,.9); border-radius: 8px; background: rgba(255,255,255,.84); color: var(--muted); font-size: 11px; backdrop-filter: blur(5px); pointer-events: none; }
 .limit-notice { position: absolute; left: 50%; top: 15px; transform: translateX(-50%); padding: 8px 13px; border: 1px solid #efd4c8; border-radius: 9px; background: var(--accent-soft); color: #9b5136; font-size: 12px; }
 .restore-root { position: absolute; left: 16px; top: 15px; height: 34px; padding: 0 12px; border: 1px solid var(--line); border-radius: 9px; background: rgba(255,255,255,.94); color: var(--primary); box-shadow: 0 5px 16px rgba(31,48,43,.08); cursor: pointer; font-size: 12px; }
 .node-context-menu { position: fixed; z-index: 60; width: 190px; padding: 7px; border: 1px solid var(--line); border-radius: 11px; background: rgba(255,255,255,.98); box-shadow: 0 14px 38px rgba(31,48,43,.18); }

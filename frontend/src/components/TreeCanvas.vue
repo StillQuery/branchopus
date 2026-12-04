@@ -44,6 +44,8 @@ let resizeObserver: ResizeObserver | null = null
 let expanded = new Set<number>()
 let depthPresetPending = true
 let queryExpandPending = false
+let fitPending = true
+let anchorNodeID: number | null = null
 let tooltipTimer = 0
 let tooltipTargetID = -1
 let tooltipPointerX = 0
@@ -122,6 +124,8 @@ function layout() {
     list.sort((a, b) => a.kind === b.kind ? a.name.localeCompare(b.name, 'zh-CN') : a.kind === 'directory' ? -1 : 1)
   }
 
+  const prevByID = byID
+  const prevAnchor = !fitPending && anchorNodeID !== null ? prevByID.get(anchorNodeID) : undefined
   placed = []
   byID = new Map()
   const root = props.nodes.find(node => node.parentId < 0)
@@ -155,13 +159,24 @@ function layout() {
       const ys = kids.map(child => visit(child, visualDepth + 1))
       y = (ys[0] + ys[ys.length - 1]) / 2
     }
-    const item = { ...node, x: visualDepth * 218, y, hitWidth: Math.min(node.name.length, 25) * 8 + 35 }
+    const item = { ...node, x: visualDepth * 218, y, hitWidth: prevByID.get(node.id)?.hitWidth ?? (Math.min(node.name.length, 25) * 8 + 35) }
     placed.push(item)
     byID.set(item.id, item)
     return y
   }
   visit(root)
-  fitToView()
+  if (fitPending) {
+    fitToView()
+  } else {
+    if (prevAnchor) {
+      const nextAnchor = byID.get(prevAnchor.id)
+      if (nextAnchor) {
+        offsetX += (prevAnchor.x - nextAnchor.x) * scale
+        offsetY += (prevAnchor.y - nextAnchor.y) * scale
+      }
+    }
+    drawSoon()
+  }
 }
 
 function fitToView() {
@@ -172,7 +187,14 @@ function fitToView() {
   offsetX = 58
   const root = placed.find(node => node.parentId < 0)
   offsetY = root ? height / 2 - root.y * scale : 52
+  fitPending = false
   drawSoon()
+}
+
+function resetView() {
+  anchorNodeID = null
+  fitPending = true
+  fitToView()
 }
 
 function resize() {
@@ -185,7 +207,8 @@ function resize() {
   el.width = Math.round(width * dpr)
   el.height = Math.round(height * dpr)
   ctx = el.getContext('2d')
-  fitToView()
+  if (fitPending) fitToView()
+  else drawSoon()
 }
 
 function drawSoon() {
@@ -297,6 +320,7 @@ function hitTest(event: MouseEvent) {
 }
 
 function onPointerDown(event: PointerEvent) {
+  if (event.button !== 0) return
   hideTooltip()
   dragging = true; moved = false; lastX = event.clientX; lastY = event.clientY
   canvas.value?.setPointerCapture(event.pointerId)
@@ -328,6 +352,7 @@ function onClick(event: MouseEvent) {
   if (moved) return
   const node = hitTest(event)
   if (!node || node.kind !== 'directory') return
+  anchorNodeID = node.id
   if (expanded.has(node.id) && node.hiddenMatches > 0) { emit('expand', node); return }
   if (expanded.has(node.id)) expanded.delete(node.id)
   else { expanded.add(node.id); emit('expand', node) }
@@ -338,7 +363,10 @@ function onContextMenu(event: MouseEvent) {
   event.preventDefault()
   hideTooltip()
   const node = hitTest(event)
-  if (node) emit('context', node, event.clientX, event.clientY)
+  if (node) {
+    anchorNodeID = node.id
+    emit('context', node, event.clientX, event.clientY)
+  }
 }
 
 function onWheel(event: WheelEvent) {
@@ -357,24 +385,37 @@ function onDoubleClick(event: MouseEvent) {
   if (node) emit('open', node)
 }
 
-watch(() => props.nodes, async () => {
-  const ids = new Set(props.nodes.map(node => node.id))
-  expanded = new Set([...expanded].filter(id => ids.has(id)))
-  await nextTick(); layout()
-}, { deep: false })
-watch(() => props.autoExpand, () => { depthPresetPending = true; layout() })
-watch(() => props.depthRevision, () => { depthPresetPending = true; layout() })
-watch(() => props.revision, () => { queryExpandPending = true; layout() })
+watch(
+  () => [props.nodes, props.revision, props.depthRevision, props.autoExpand] as const,
+  ([, revision, depthRevision, autoExpand], [, prevRevision, prevDepthRevision, prevAutoExpand]) => {
+    if (revision !== prevRevision) {
+      queryExpandPending = true
+      fitPending = true
+      anchorNodeID = null
+    } else if (depthRevision !== prevDepthRevision || autoExpand !== prevAutoExpand) {
+      depthPresetPending = true
+      fitPending = true
+      anchorNodeID = null
+    } else {
+      const ids = new Set(props.nodes.map(node => node.id))
+      expanded = new Set([...expanded].filter(id => ids.has(id)))
+    }
+    layout()
+  },
+)
 onMounted(() => {
   resizeObserver = new ResizeObserver(resize)
   if (canvas.value) resizeObserver.observe(canvas.value)
   layout()
+  resize()
 })
 onBeforeUnmount(() => {
   resizeObserver?.disconnect()
   window.clearTimeout(tooltipTimer)
   if (frame) cancelAnimationFrame(frame)
 })
+
+defineExpose({ resetView })
 </script>
 
 <template>

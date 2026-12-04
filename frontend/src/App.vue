@@ -35,6 +35,7 @@ const partialDirectories = ref(new Set<number>())
 const contextMenu = ref<{ node: TreeNode; x: number; y: number } | null>(null)
 const maxDepth = ref(0)
 const branchFocusID = ref<number | null>(null)
+const treeCanvas = ref<InstanceType<typeof TreeCanvas> | null>(null)
 const treeRevision = ref(0)
 const depthRevision = ref(0)
 let searchTimer = 0
@@ -220,6 +221,10 @@ function applyDepth(depth: number) {
   depthRevision.value++
 }
 
+function resetCanvasView() {
+  treeCanvas.value?.resetView()
+}
+
 function toggleExtension(ext: string) {
   const values = selectedExtensions.value
   selectedExtensions.value = values.includes(ext)
@@ -322,9 +327,12 @@ nextTick(() => window.addEventListener('click', closeTypePanel))
       </div>
 
       <template v-else>
-        <TreeCanvas :nodes="result.nodes" :auto-expand="true" :max-depth="maxDepth" :revision="treeRevision" :depth-revision="depthRevision" :filtered="Boolean(search || selectedExtensions.length)" @open="openNode" @expand="loadDirectory" @context="showContext" />
+        <TreeCanvas ref="treeCanvas" :nodes="result.nodes" :auto-expand="true" :max-depth="maxDepth" :revision="treeRevision" :depth-revision="depthRevision" :filtered="Boolean(search || selectedExtensions.length)" @open="openNode" @expand="loadDirectory" @context="showContext" />
         <button v-if="viewRoot && (viewRoot.id !== 0 || branchFocusID !== null)" class="restore-root" @click="restoreFullRoot">← 返回完整目录</button>
-        <div class="canvas-hint">拖动平移 · 滚轮缩放 · 双击打开</div>
+        <div class="canvas-footer">
+          <button class="fit-view-button" type="button" title="重置缩放到完整树视角" @click="resetCanvasView">重置视角</button>
+          <div class="canvas-hint">拖动平移 · 滚轮缩放 · 双击打开</div>
+        </div>
         <div v-if="result.truncated" class="limit-notice">结果较多，已优先展示完整文件路径；点击带 +数量 的节点可继续加载</div>
       </template>
       <div v-if="scanning" class="scan-overlay">
